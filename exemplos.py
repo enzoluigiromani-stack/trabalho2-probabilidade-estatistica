@@ -2,7 +2,8 @@
 # Rodar com: python exemplos.py
 
 import math
-from intervalos import ic_media, ic_proporcao, ic_variancia, resumo_amostra, mostra_ic
+from intervalos import (ic_media, ic_proporcao, ic_variancia, resumo_amostra, mostra_ic,
+                        ic_duas_medias, ic_duas_proporcoes, ic_razao_variancias)
 from testes import (teste_media, teste_duas_medias, teste_pareado, teste_proporcao,
                     teste_duas_proporcoes, teste_variancia, teste_duas_variancias, mostra_teste)
 from erros import (erro_tipo2, tamanho_amostra_media, tamanho_amostra_proporcao,
@@ -40,6 +41,20 @@ def exemplos_intervalos():
     # café (aula 08): 16 pacotes, S² = 169 g², 95%
     print("Pacotes de café - variância")
     mostra_ic(ic_variancia(n=16, variancia_amostral=169, nivel_confianca=0.95))
+
+    # duas amostras: mesmos parâmetros comparados nos testes de hipóteses
+    # concreto (aula 09): diferença entre as médias dos dois tipos, 90%
+    print("Concreto - diferença entre duas médias (σ desconhecidos)")
+    mostra_ic(ic_duas_medias(n1=5, media1=55.6, n2=5, media2=53.0, nivel_confianca=0.90,
+                             desvio_amostral1=math.sqrt(17.3), desvio_amostral2=math.sqrt(2.5)))
+
+    # revista (aula 09): diferença entre homens e mulheres, 95%
+    print("Revista - diferença entre duas proporções")
+    mostra_ic(ic_duas_proporcoes(n1=80, sucessos1=32, n2=50, sucessos2=26, nivel_confianca=0.95))
+
+    # concreto (aula 09): razão entre as variâncias, 90%
+    print("Concreto - razão entre duas variâncias")
+    mostra_ic(ic_razao_variancias(n1=5, variancia1=17.3, n2=5, variancia2=2.5, nivel_confianca=0.90))
 
 
 def exemplos_testes():

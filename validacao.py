@@ -3,7 +3,8 @@
 
 import math
 from scipy import stats
-from intervalos import ic_media, ic_proporcao, ic_variancia, resumo_amostra
+from intervalos import (ic_media, ic_proporcao, ic_variancia, resumo_amostra,
+                        ic_duas_medias, ic_duas_proporcoes, ic_razao_variancias)
 from testes import (teste_media, teste_duas_medias, teste_pareado, teste_proporcao,
                     teste_duas_proporcoes, teste_variancia, teste_duas_variancias)
 from erros import (erro_tipo2, tamanho_amostra_media, tamanho_amostra_proporcao,
@@ -121,6 +122,71 @@ def valida_intervalos():
     confere_erro("sucessos > n", ic_proporcao, 10, 11, 0.95)
     confere_erro("N menor que n", ic_proporcao, 300, 180, 0.95, N=200)
     confere_erro("variância zero", ic_variancia, 16, 0, 0.95)
+    print()
+
+    print("=== PARTE A - INTERVALOS PARA DUAS AMOSTRAS ===")
+
+    # duas médias com σ conhecidos: (52 - 50) ± 1,96 . √(16/40 + 25/50)
+    r = ic_duas_medias(40, 52, 50, 50, 0.95, desvio_pop1=4, desvio_pop2=5)
+    confere_igual("μ1 - μ2 σ conhecidos - distribuição", r["distribuicao"], "Z")
+    confere("μ1 - μ2 σ conhecidos - margem", r["margem_erro"], 1.959964 * math.sqrt(16 / 40 + 25 / 50), 0.0001)
+
+    # aula 10: IC e teste bilateral são equivalentes.
+    # o teste rejeita H0: μ1 = μ2  <->  o zero fica fora do IC de μ1 - μ2 (mesmo α)
+    casos_medias = [
+        dict(n1=40, media1=52, n2=50, media2=50, desvio_pop1=4, desvio_pop2=5),
+        dict(n1=12, media1=20.5, n2=15, media2=18.2, desvio_amostral1=3.1, desvio_amostral2=2.8),
+        dict(n1=5, media1=55.6, n2=5, media2=53.0, desvio_amostral1=math.sqrt(17.3), desvio_amostral2=math.sqrt(2.5)),
+        dict(n1=10, media1=7.9, n2=14, media2=6.1, desvio_amostral1=1.0, desvio_amostral2=2.5),
+    ]
+    todas_batem = True
+    for alfa in [0.01, 0.05, 0.10]:
+        for c in casos_medias:
+            ic = ic_duas_medias(nivel_confianca=1 - alfa, **c)
+            teste = teste_duas_medias(alfa=alfa, alternativa="bilateral", **c)
+            zero_fora = ic["limite_inferior"] > 0 or ic["limite_superior"] < 0
+            if zero_fora != teste["rejeita_h0"] or ic["distribuicao"] != teste["distribuicao"]:
+                todas_batem = False
+    confere_igual("IC de μ1 - μ2 e teste bilateral concordam (12 casos)", todas_batem, True)
+
+    # IC com t combinada conferido com a conta na mão
+    r = ic_duas_medias(12, 20.5, 15, 18.2, 0.95, desvio_amostral1=3.1, desvio_amostral2=2.8,
+                       variancias_iguais=True)
+    s2c = (3.1 ** 2 * 11 + 2.8 ** 2 * 14) / 25
+    esperado = stats.t.ppf(0.975, 25) * math.sqrt(s2c * (1 / 12 + 1 / 15))
+    confere("μ1 - μ2 t combinada - margem", r["margem_erro"], esperado, 0.0001)
+
+    # aula 09 - revista: 32/80 e 26/50 -> p1 - p2 = -0,12; o IC 95% deve conter o zero (teste não rejeitou)
+    r = ic_duas_proporcoes(80, 32, 50, 26, 0.95)
+    confere("p1 - p2 revista - estimativa", r["estimativa_pontual"], -0.12, 0.0001)
+    esperado = 1.959964 * math.sqrt(0.4 * 0.6 / 80 + 0.52 * 0.48 / 50)
+    confere("p1 - p2 revista - margem", r["margem_erro"], esperado, 0.0001)
+    confere_igual("p1 - p2 revista - zero dentro do IC", r["limite_inferior"] < 0 < r["limite_superior"], True)
+
+    # aula 09 - concreto: S² = 17,3 e 2,5, n = 5 e 5 -> razão 6,92
+    # 90%: F(0,95; 4, 4) = 6,39 -> limite inferior = 6,92 / 6,39 > 1 -> 1 fora, igual ao teste F (rejeitou)
+    r90 = ic_razao_variancias(5, 17.3, 5, 2.5, 0.90)
+    confere("σ1²/σ2² concreto - estimativa", r90["estimativa_pontual"], 6.92)
+    confere("σ1²/σ2² concreto 90% - limite inferior", r90["limite_inferior"], 6.92 / 6.3882, 0.001)
+    confere("σ1²/σ2² concreto 90% - limite superior", r90["limite_superior"], 6.92 * 6.3882, 0.01)
+    confere_igual("σ1²/σ2² 90% - 1 fora do IC (teste F rejeita)", r90["limite_inferior"] > 1, True)
+    r95 = ic_razao_variancias(5, 17.3, 5, 2.5, 0.95)
+    confere_igual("σ1²/σ2² 95% - 1 dentro do IC (teste F não rejeita)", r95["limite_inferior"] < 1 < r95["limite_superior"], True)
+
+    # equivalência IC x teste F em vários casos
+    todas_batem = True
+    for alfa in [0.01, 0.05, 0.10]:
+        for (n1, v1, n2, v2) in [(5, 17.3, 5, 2.5), (10, 4.0, 15, 9.5), (20, 3.1, 8, 1.2), (12, 2.0, 12, 2.2)]:
+            ic = ic_razao_variancias(n1, v1, n2, v2, 1 - alfa)
+            teste = teste_duas_variancias(n1, v1, n2, v2, alfa, "bilateral")
+            um_fora = ic["limite_inferior"] > 1 or ic["limite_superior"] < 1
+            if um_fora != teste["rejeita_h0"]:
+                todas_batem = False
+    confere_igual("IC de σ1²/σ2² e teste F concordam (12 casos)", todas_batem, True)
+
+    confere_erro("duas médias sem desvios", ic_duas_medias, 10, 5, 10, 6, 0.95)
+    confere_erro("duas proporções com sucessos > n", ic_duas_proporcoes, 10, 11, 10, 5, 0.95)
+    confere_erro("razão com variância negativa", ic_razao_variancias, 10, -1, 10, 2, 0.95)
     print()
 
 

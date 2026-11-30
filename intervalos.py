@@ -1,4 +1,4 @@
-# Parte A - Intervalos de confiança (média, proporção e variância)
+# Parte A - Intervalos de confiança (média, proporção e variância, com uma e duas amostras)
 
 import math
 from scipy import stats
@@ -151,6 +151,151 @@ def ic_variancia(n, variancia_amostral, nivel_confianca):
         "valor_critico": (q_linha, q),
         "estimativa_pontual": variancia_amostral,
         "margem_erro": (variancia_amostral - limite_inferior, limite_superior - variancia_amostral),
+        "limite_inferior": limite_inferior,
+        "limite_superior": limite_superior,
+    }
+
+
+# ---------------------------------------------------------------
+# DUAS AMOSTRAS (mesmos parâmetros comparados nos testes)
+# ---------------------------------------------------------------
+
+# IC para a diferença entre duas médias (μ1 - μ2), amostras independentes
+# mesma escolha do teste: Z (σ conhecidas), t combinada (iguais) ou Welch (diferentes)
+# variancias_iguais: True, False ou None (None = decide pelo teste F com α = 1 - nível)
+def ic_duas_medias(n1, media1, n2, media2, nivel_confianca,
+                   desvio_pop1=None, desvio_pop2=None,
+                   desvio_amostral1=None, desvio_amostral2=None,
+                   variancias_iguais=None):
+    verifica_nivel(nivel_confianca)
+    if n1 < 2 or n2 < 2:
+        raise ValueError("cada amostra precisa ter pelo menos 2 elementos")
+
+    alfa = 1 - nivel_confianca
+
+    if desvio_pop1 is not None and desvio_pop2 is not None:
+        if desvio_pop1 <= 0 or desvio_pop2 <= 0:
+            raise ValueError("os desvios padrão devem ser positivos")
+        erro_padrao = math.sqrt(desvio_pop1 ** 2 / n1 + desvio_pop2 ** 2 / n2)
+        valor_critico = float(stats.norm.ppf(1 - alfa / 2))
+        distribuicao = "Z"
+        motivo = "variâncias populacionais conhecidas"
+
+    elif desvio_amostral1 is not None and desvio_amostral2 is not None:
+        if desvio_amostral1 <= 0 or desvio_amostral2 <= 0:
+            raise ValueError("os desvios padrão devem ser positivos")
+        s1 = desvio_amostral1 ** 2
+        s2 = desvio_amostral2 ** 2
+
+        # teste F bilateral: variância maior / menor, comparada com F(α/2)
+        texto_f = ""
+        if variancias_iguais is None:
+            if s1 >= s2:
+                f = s1 / s2
+                f_critico = float(stats.f.ppf(1 - alfa / 2, n1 - 1, n2 - 1))
+            else:
+                f = s2 / s1
+                f_critico = float(stats.f.ppf(1 - alfa / 2, n2 - 1, n1 - 1))
+            variancias_iguais = f <= f_critico
+            texto_f = f" (decidido pelo teste F, F = {f:.4f})"
+
+        if variancias_iguais:
+            gl = n1 + n2 - 2
+            s2_combinada = (s1 * (n1 - 1) + s2 * (n2 - 1)) / gl
+            erro_padrao = math.sqrt((1 / n1 + 1 / n2) * s2_combinada)
+            motivo = f"variâncias desconhecidas e iguais{texto_f}, gl = {gl}"
+        else:
+            a = s1 / n1
+            b = s2 / n2
+            gl = (a + b) ** 2 / (a ** 2 / (n1 - 1) + b ** 2 / (n2 - 1))
+            erro_padrao = math.sqrt(a + b)
+            motivo = f"variâncias desconhecidas e diferentes{texto_f}, gl = {gl:.2f}"
+
+        valor_critico = float(stats.t.ppf(1 - alfa / 2, gl))
+        distribuicao = "t"
+    else:
+        raise ValueError("informe os dois desvios populacionais ou os dois desvios amostrais")
+
+    diferenca = media1 - media2
+    margem_erro = valor_critico * erro_padrao
+
+    return {
+        "parametro": "diferença de médias (μ1 - μ2)",
+        "distribuicao": distribuicao,
+        "motivo": motivo,
+        "valor_critico": valor_critico,
+        "estimativa_pontual": diferenca,
+        "erro_padrao": erro_padrao,
+        "margem_erro": margem_erro,
+        "limite_inferior": diferenca - margem_erro,
+        "limite_superior": diferenca + margem_erro,
+    }
+
+
+# IC para a diferença entre duas proporções (p1 - p2)
+# no IC cada proporção usa o próprio p chapéu (não tem H0 para combinar as duas)
+def ic_duas_proporcoes(n1, sucessos1, n2, sucessos2, nivel_confianca):
+    verifica_nivel(nivel_confianca)
+    if n1 <= 0 or n2 <= 0:
+        raise ValueError("n1 e n2 devem ser positivos")
+    if sucessos1 < 0 or sucessos1 > n1 or sucessos2 < 0 or sucessos2 > n2:
+        raise ValueError("os sucessos devem estar entre 0 e n de cada amostra")
+
+    alfa = 1 - nivel_confianca
+    p1 = sucessos1 / n1
+    p2 = sucessos2 / n2
+
+    aviso = None
+    if min(n1 * p1, n1 * (1 - p1), n2 * p2, n2 * (1 - p2)) <= 5:
+        aviso = "np ou n(1-p) <= 5 em alguma amostra: a aproximação pela normal pode não ser boa"
+
+    valor_critico = float(stats.norm.ppf(1 - alfa / 2))
+    erro_padrao = math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
+    diferenca = p1 - p2
+    margem_erro = valor_critico * erro_padrao
+
+    return {
+        "parametro": "diferença de proporções (p1 - p2)",
+        "distribuicao": "Z",
+        "motivo": f"aproximação pela normal, p̂1 = {p1:.4f}, p̂2 = {p2:.4f}",
+        "valor_critico": valor_critico,
+        "estimativa_pontual": diferenca,
+        "erro_padrao": erro_padrao,
+        "margem_erro": margem_erro,
+        "limite_inferior": diferenca - margem_erro,
+        "limite_superior": diferenca + margem_erro,
+        "aviso": aviso,
+    }
+
+
+# IC para a razão entre duas variâncias (σ1²/σ2²), populações normais
+# usa a distribuição F; se o intervalo contém 1, as variâncias podem ser iguais
+def ic_razao_variancias(n1, variancia1, n2, variancia2, nivel_confianca):
+    verifica_nivel(nivel_confianca)
+    if n1 < 2 or n2 < 2:
+        raise ValueError("cada amostra precisa ter pelo menos 2 elementos")
+    if variancia1 <= 0 or variancia2 <= 0:
+        raise ValueError("as variâncias devem ser positivas")
+
+    alfa = 1 - nivel_confianca
+    gl1 = n1 - 1
+    gl2 = n2 - 1
+    razao = variancia1 / variancia2
+
+    # pontos da F que deixam α/2 em cada cauda
+    f_direita = float(stats.f.ppf(1 - alfa / 2, gl1, gl2))
+    f_esquerda = float(stats.f.ppf(alfa / 2, gl1, gl2))
+
+    limite_inferior = razao / f_direita
+    limite_superior = razao / f_esquerda
+
+    return {
+        "parametro": "razão de variâncias (σ1²/σ2²)",
+        "distribuicao": "F",
+        "motivo": f"gl = {gl1} e {gl2}",
+        "valor_critico": (f_esquerda, f_direita),
+        "estimativa_pontual": razao,
+        "margem_erro": (razao - limite_inferior, limite_superior - razao),
         "limite_inferior": limite_inferior,
         "limite_superior": limite_superior,
     }

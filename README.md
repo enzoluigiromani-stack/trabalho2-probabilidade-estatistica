@@ -13,6 +13,7 @@ Não tem menu nem interface: os dados entram pelos parâmetros das funções e c
 - média com variância conhecida e desconhecida
 - proporção (com o fator de correção quando N < 20n)
 - variância
+- diferença entre duas médias, diferença entre duas proporções e razão entre duas variâncias (os mesmos parâmetros comparados nos testes)
 
 **Parte B - Testes de hipóteses** (bilateral, unilateral à esquerda e à direita)
 - uma média contra um valor padrão
@@ -96,12 +97,17 @@ Se algum valor for inválido (n negativo, nível 95 em vez de 0.95, alternativa 
 | `ic_media(n, media, nivel_confianca, desvio_pop=None, desvio_amostral=None, N=None)` | informar `desvio_pop` (σ) **ou** `desvio_amostral` (S); `N` opcional |
 | `ic_proporcao(n, sucessos, nivel_confianca, N=None)` | `sucessos`: quantos da amostra têm o atributo |
 | `ic_variancia(n, variancia_amostral, nivel_confianca)` | `variancia_amostral`: S² |
+| `ic_duas_medias(n1, media1, n2, media2, nivel_confianca, desvio_pop1=None, desvio_pop2=None, desvio_amostral1=None, desvio_amostral2=None, variancias_iguais=None)` | IC de μ1 - μ2, com a mesma escolha de distribuição do `teste_duas_medias` |
+| `ic_duas_proporcoes(n1, sucessos1, n2, sucessos2, nivel_confianca)` | IC de p1 - p2 |
+| `ic_razao_variancias(n1, variancia1, n2, variancia2, nivel_confianca)` | IC de σ1²/σ2² (distribuição F) |
 | `resumo_amostra(dados)` | lista de valores; devolve `n`, `media`, `desvio` e `variancia` |
 | `mostra_ic(resultado)` | imprime o resultado de um IC |
 
 **Retorno dos ICs:** `estimativa_pontual`, `margem_erro`, `limite_inferior`, `limite_superior`, `distribuicao`, `motivo` (por que aquela distribuição), `valor_critico` e `erro_padrao`. No IC da proporção também tem `aviso`, quando np ou n(1 - p) ≤ 5.
 
-No IC da variância o intervalo não é simétrico, então `margem_erro` é uma dupla: (distância até o limite inferior, distância até o superior).
+No IC da variância e no da razão de variâncias o intervalo não é simétrico, então `margem_erro` é uma dupla: (distância até o limite inferior, distância até o superior).
+
+Os ICs de duas amostras são o outro lado dos testes (aula 10): com o mesmo α, o teste bilateral rejeita H0 exatamente quando o valor de H0 (0 para as diferenças, 1 para a razão de variâncias) fica fora do intervalo.
 
 ### testes.py
 
@@ -188,6 +194,15 @@ r = teste_variancia(n=16, variancia_amostral=169, variancia0=100, alfa=0.05, alt
 print(r["estatistica"], r["valor_critico"])   # 25.35  24.996  -> rejeita H0
 ```
 
+IC para a razão de variâncias (concreto, aula 09): se o intervalo não contém 1, as variâncias são diferentes:
+
+```python
+from intervalos import ic_razao_variancias
+
+r = ic_razao_variancias(n1=5, variancia1=17.3, n2=5, variancia2=2.5, nivel_confianca=0.90)
+print(r["limite_inferior"], r["limite_superior"])   # 1.08  44.21  -> não contém 1
+```
+
 Duas médias sem saber se as variâncias são iguais (o teste F decide):
 
 ```python
@@ -226,7 +241,7 @@ grafico_regressao(meses, rendimento, modelo)   # abre o gráfico
 
 ## Validação
 
-O `validacao.py` roda 144 verificações: os exemplos resolvidos nos slides, comparações com funções prontas do scipy (`ttest_ind_from_stats`, `ttest_rel`, `linregress`), testes à esquerda, à direita e bilaterais, níveis diferentes e entradas inválidas. Também confere que a decisão pelo valor crítico e pelo p-valor é sempre a mesma.
+O `validacao.py` roda 160 verificações: os exemplos resolvidos nos slides, comparações com funções prontas do scipy (`ttest_ind_from_stats`, `ttest_rel`, `linregress`), testes à esquerda, à direita e bilaterais, níveis diferentes e entradas inválidas. Também confere que a decisão pelo valor crítico e pelo p-valor é sempre a mesma, e que IC e teste bilateral levam à mesma conclusão.
 
 Algumas diferenças que apareceram em relação aos slides:
 
