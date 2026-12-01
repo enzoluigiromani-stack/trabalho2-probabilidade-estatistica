@@ -239,14 +239,5 @@ print(prever(modelo, 13))                # 7.11
 grafico_regressao(meses, rendimento, modelo)   # abre o gráfico
 ```
 
-## Validação
 
-O `validacao.py` roda 160 verificações: os exemplos resolvidos nos slides, comparações com funções prontas do scipy (`ttest_ind_from_stats`, `ttest_rel`, `linregress`), testes à esquerda, à direita e bilaterais, níveis diferentes e entradas inválidas. Também confere que a decisão pelo valor crítico e pelo p-valor é sempre a mesma, e que IC e teste bilateral levam à mesma conclusão.
 
-Algumas diferenças que apareceram em relação aos slides:
-
-- **Cerveja (aula 07):** o cálculo do slide dá E = 0,98, mas o quadro de interpretação fala em 0,65. O código dá 0,98.
-- **Potência (aula 07):** o slide usa S = 1,59, mas o desvio dos 15 dados é 1,5788. Os limites arredondados quase não mudam (24,44 em vez de 24,43).
-- **Correlação (aula 11):** o texto fala em "2 graus de liberdade" no teste de β1, mas a fórmula usa n - 2, que é o que está implementado.
-- **R² do combustível (aula 11):** o slide arredonda b0 = 11,34 e b1 = -0,325 antes de calcular o SQE e chega em R² = 0,8381. Com os coeficientes sem arredondar dá 0,8226 (igual a r²). A validação mostra as duas contas.
-- **Tamanho de amostra da variância (aula 10):** na fórmula ½((z_α + z_β)/ln F)² + 1, usando F = σ²/σ0² o n fica 4 vezes menor que o necessário. Conferindo com o cálculo exato pela qui-quadrado, a fórmula só bate usando a razão dos desvios (σ/σ0). Exemplo: H0: σ² = 100 contra σ² = 200, α = 5%, β = 10% → n = 37 (com n = 10, o β real seria 0,51).
